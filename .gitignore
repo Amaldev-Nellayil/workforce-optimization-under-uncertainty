@@ -1,0 +1,31 @@
+
+# Raw and processed datasets
+/Data/*
+!/Data/README.md
+*.parquet
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Environment and credentials
+.env
+.env.*
+*.key
+*.pem
+
+# Local editor settings
+.vscode/
+
+# macOS generated files
+.DS_Store
+__MACOSX/
+
+# Downloaded source documentation
+Documentation_ger.pdf
+
+# Preliminary exploration script
+/workforce-optimization-under-uncertainty.py
