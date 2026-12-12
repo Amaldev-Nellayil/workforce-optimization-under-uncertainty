@@ -29,3 +29,5 @@ Documentation_ger.pdf
 
 # Preliminary exploration script
 /workforce-optimization-under-uncertainty.py
+# Generated optimization outputs
+/Results/

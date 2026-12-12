@@ -2,9 +2,11 @@
 
 ### A Banking Call Centre Case Study
 
-**Project Status:** Phase 1 - Demand, Workload & Workforce Capacity Estimation (Completed)
+**Project status (December 12, 2026):** Statistical demand analysis, workload-based staffing estimation, and scenario-based integer shift optimization completed in the author's reported analysis.
 
-**Next Phase:** Mathematical Optimization & Workforce Scheduling
+**Research focus:** Operations Research, Decision Science, and mathematical workforce optimization.
+
+**Model boundary:** Aggregate shift coverage and economic scenario comparisons; not individual employee rostering, integrated stochastic programming, or a queueing-based service-level model.
 
 ## 1. The Business Problem
 
@@ -20,7 +22,9 @@ Call volumes fluctuate throughout the day, between weekdays, and even between ot
 
 The challenge is therefore not simply predicting how many calls will arrive. It is understanding how uncertainty affects staffing decisions and the trade-offs involved.
 
-This project approaches that problem using historical operational data, statistical analysis, probabilistic demand estimation, and eventually mathematical optimization.
+This project approaches that problem using historical operational data, statistical analysis, probabilistic demand estimation, and integer linear optimization.
+
+**What changed after initial demand analysis?** The project moved beyond estimating how many agents each hour might require, toward deciding which *shift structures* can deliver that coverage, how different demand-protection policies compare, and when their additional cost might be justified.
 
 **The objective is to develop a quantitative decision-support framework, not to assume that the historical bank was necessarily understaffed or operating inefficiently.**
 
@@ -199,67 +203,132 @@ Preliminary hourly staffing requirements can then be estimated by dividing the p
 
 These assumptions are not claimed to be the historical bank's actual workforce parameters.
 
-## 7. What This Project Has Taught Me
+## 7. From Hourly Requirements to Feasible Shift Schedules
 
-Beyond the statistical techniques and Python implementation, this project has reinforced several important aspects of analytical problem-solving.
+The earlier analysis produced **hourly staffing requirements**. But employees cannot realistically be scheduled as independent, freely adjustable hourly units: they are assigned to shifts that cover multiple consecutive hours. Shift overlap can create excess staffing even if the hourly targets are correctly estimated.
 
-**Defining the problem comes before selecting the model.** An incorrect definition of customer demand would undermine even a sophisticated statistical model.
+I formulated a **shift-coverage integer linear program (ILP)** using Gurobi. Its decision variables represent the number of assignments to each allowed shift template. The objective is to minimize total weekly scheduled agent-hours, subject to the hourly coverage requirements.
 
-**Data preparation requires judgment.** Every unusual observation does not need to be removed or corrected, especially when doing so could distort the business process being studied.
+A simplified formulation is:
 
-**Models should be evaluated on their usefulness for decisions.** Predictive coverage, forecast errors, and cost implications answer different questions. A model's statistical performance must be interpreted in the context of its intended use.
+$$
+\min \sum_{s \in S} h_s x_s
+$$
 
-**Uncertainty creates trade-offs, not automatic answers.** The P90 and P95 scenarios demonstrate why a higher demand estimate isn't necessarily the optimal staffing policy.
+subject to
 
-The process has also helped me develop greater familiarity with independent Python analysis, reusable data-processing functions, statistical modeling, model validation, and quantitative business reasoning.
+$$
+\sum_{s \in S} a_{ts} x_s \ge r_t \quad \forall t \in T,
+\qquad x_s \in \mathbb{Z}_{\ge 0}.
+$$
 
-## 8. Assumptions and Limitations
+Here, $T$ is the set of 96 modeled weekly operating-hour intervals; $S$ is the set of permitted shift templates; $h_s$ is the duration of shift $s$; $a_{ts}$ indicates whether that shift covers hour $t$; and $r_t$ is the required number of scheduled agents in that hour. The optimization does **not** assign named employees to shifts or model individual rest, leave, and labor-rule constraints.
 
-Several limitations are important when interpreting these findings:
+### Comparing three hypothetical shift structures
 
-- The dataset represents an Israeli bank's historical operations in 1999.
-- Hourly demand coverage does not establish customer service levels, waiting times, or abandonment probabilities.
-- Workload-based staffing calculations do not capture all queueing dynamics.
-- The April reference workload includes imputed service durations and is not completely independent of the service-duration estimation methodology.
-- The assumed occupancy and shrinkage values were not measured from the historical bank.
-- April was used in subsequent model comparisons, so it should not be described as an untouched final holdout for every modeling decision.
-- Historical staffing costs, actual shift schedules, and realized financial benefits are unavailable.
+| Metric | Model 1: long shifts | Model 2: short shifts | Model 3: mixed durations |
+|---|---:|---:|---:|
+| Weekly scheduled agent-hours | 2,029 | 1,800 | **1,372** |
+| Excess scheduled agent-hours | 856 | 627 | **199** |
+| Schedule efficiency | 57.81% | 65.17% | **85.50%** |
+| Weekly shift assignments | 258 | 426 | 258 |
+| Modeled hourly requirements satisfied | 100% | 100% | 100% |
 
-## 9. Technical Tools
+For the mixed-duration model, the reported formulation had **54 integer decision variables** and **96 coverage constraints**. All three shift structures satisfied the **same P95-based staffing requirements**.
 
-**Python:** pandas, NumPy, SciPy, Matplotlib, Seaborn
+![Weekly shift structure comparison](Figures/shift_structure_comparison.png)
 
-**Development:** Jupyter Notebooks, VS Code
+*The shared 1,173 agent-hours of coverage requirements are distinguished from additional hours arising from the allowed shift structures. All figures are modeled, not observed bank schedules.*
 
-**Data processing:** Reusable Python functions, datetime transformations, Parquet files
+Compared with the long-shift baseline, the mixed-duration model reduced modeled weekly scheduled agent-hours by **32.38%** and excess scheduled hours by **76.75%**. These are improvements **between hypothetical modeled shift designs**, not realized labor savings at the bank. Greater shift flexibility is only useful if the resulting shift templates are operationally permissible.
 
-**Analytical methods:** Exploratory analysis, probability distributions, percentile estimation, model evaluation, workload modeling, and capacity estimation
+## 8. Choosing the Demand Protection Policy
 
-The project includes independently developed analytical work alongside AI-assisted debugging, visualization, and selected implementation components.
+Having chosen the mixed-duration structure, I optimized **three separate deterministic staffing scenarios**: Mean, P90, and P95 demand. They use the same type of shift model, but different hourly staffing requirements. This is a scenario comparison, **not an integrated stochastic or robust optimization model**.
 
-## 10. What's Next - Mathematical Optimization
+The resulting schedules were compared retrospectively with estimated workload over **408 April operating-hour intervals**:
 
-Phase 1 has established a foundation for estimating uncertain hourly demand, service workload, and preliminary workforce requirements.
+| Metric | Mean | P90 | P95 |
+|---|---:|---:|---:|
+| Weekly scheduled agent-hours | 874 | 1,238 | 1,372 |
+| April scheduled agent-hours | 3,729 | 5,248 | 5,805 |
+| April workload coverage (intervals) | 59.31% | 88.97% | 95.10% |
+| April shortfall intervals | 166 | 45 | 20 |
+| Estimated April workload shortfall (agent-hours) | 239.96 | 40.18 | 24.40 |
 
-**Phase 2 will focus on turning those requirements into practical staffing decisions.**
+![Demand protection versus staffing trade-off](Figures/staffing_policy_tradeoff.png)
 
-Planned work includes:
+*Retrospective modeled comparison. Workload coverage means the fraction of evaluated hourly intervals where estimated workload did not exceed effective scheduled capacity; it is not a customer service-level guarantee.*
 
-- Defining feasible employee shift patterns.
-- Modeling workforce coverage requirements.
-- Introducing staffing costs and insufficient-capacity penalties.
-- Formulating an integer optimization problem.
-- Implementing and evaluating the model using Gurobi.
-- Examining how different planning assumptions affect optimized scheduling decisions.
+Moving from Mean to P90 reduced estimated shortfall by **83.26%**, while requiring **40.73%** more April scheduled agent-hours. Moving from P90 to P95 required another **10.61%** scheduled agent-hours to reduce the remaining estimated shortfall by **39.27%**. This illustrates **diminishing marginal returns** from choosing higher planning percentiles.
 
-The ultimate goal is to move from understanding uncertainty to determining defensible workforce schedules under business constraints.
+## 9. From Capacity Planning to Economic Decision Analysis
 
-**Current status:** Demand, workload, and workforce capacity estimation completed. Mathematical optimization and shift scheduling remain in development.
+The model alone does not tell us which of these policies a bank *should* adopt. That depends partly on how the business values the consequences of insufficient capacity relative to scheduled staffing expenditure.
 
----
+Because actual financial data were unavailable, I considered a **hypothetical normalized economic model**:
 
-### Data Acknowledgment
+$$
+C(p) = H_{\mathrm{scheduled}} + p \cdot H_{\mathrm{shortfall}},
+$$
 
-This independent educational project uses the Anonymous Bank Call Centre Dataset provided by the Technion SEE Lab. Original call-level datasets and identifying records are not redistributed in this repository.
+where one scheduled agent-hour costs **1 normalized unit** and $p$ is an assumed penalty per modeled workload-hour of shortfall. The inputs use April schedule and workload estimates; no observed abandonment costs, customer losses, or actual wage expenditures were available.
 
-Dataset: https://seelab.net.technion.ac.il/data/
+For the modeled April results, the break-even penalty thresholds were:
+
+| Assumed penalty per workload-hour shortfall | Lowest-cost policy in this retrospective comparison |
+|---|---|
+| Below **7.60** | Mean |
+| Between **7.60** and **35.30** | P90 |
+| Above **35.30** | P95 |
+
+![Illustrative economic policy thresholds](Figures/economic_policy_thresholds.png)
+
+These thresholds are **conditional break-even calculations**, not calibrated economic recommendations. A different workload evaluation period, wage structure, service objective, or shortfall penalty could change them.
+
+## 10. Sensitivity to Occupancy and Shrinkage
+
+The baseline capacity calculation uses **80% occupancy** and **30% shrinkage** (56% effective capacity per scheduled agent-hour). I also evaluated three occupancy assumptions (75%, 80%, 85%) crossed with three shrinkage assumptions (25%, 30%, 35%). This produces **nine operating assumption combinations** and **27 optimization runs** across the Mean, P90, and P95 policies.
+
+The reported analysis found that the preferred policy was unchanged relative to the baseline in **26 of 27 tested policy comparisons** at the evaluated penalty settings. The P90-to-P95 normalized switching threshold nevertheless varied from approximately **26.57 to 40.32**.
+
+My main takeaway was that changes in effective agent capacity mostly alter the **number of scheduled hours needed to implement a chosen coverage policy**. They do not necessarily change which demand percentile is economically preferred for a given penalty assumption. The direction and extent of any change depend on the discrete shift model and the tested scenarios.
+
+## 11. Lessons and Decision-Making Limitations
+
+The most important learning was that a mathematically optimal answer is not necessarily an **operationally acceptable** one. For example, an assumed low shortfall penalty can make Mean-based staffing the cheapest choice in the economic model, even though it experienced workload shortfalls in roughly 41% of April's modeled operating-hour intervals.
+
+An actual decision process might therefore require a minimum coverage or service performance constraint, rather than treating every outcome as exchangeable through a cost penalty.
+
+Other limitations matter just as much:
+
+- The dataset describes a historical Israeli bank's call center in 1999; these are **illustrative decisions**, not recommendations for its actual management.
+- Demand percentiles, workload coverage, and scheduled staffing coverage do **not** establish customer waiting-time targets, abandonment rates, or queueing service levels.
+- Workloads depend on imputed service durations, and April was used in downstream analysis; it is **not an untouched final holdout** for every result.
+- Occupancy, shrinkage, shift types, and the shortfall penalty are modeling assumptions, not observed operating or financial parameters.
+- Shift assignments are aggregate counts, not employee-by-employee rosters. Detailed feasibility would need contract rules, rest periods, skills, availability, and other constraints.
+- Optimizing each demand-policy scenario separately is **deterministic integer programming**, not joint stochastic optimization of demand uncertainty.
+- All improvements are **modeled relative comparisons**. No actual staffing reductions, economic savings, or customer service outcomes have been verified.
+
+**Possible extensions:** impose minimum operating performance requirements; incorporate a queueing or simulation model; add detailed individual rostering; or jointly optimize uncertainty through suitable stochastic/robust formulations. These are future options, not completed project components.
+
+## 12. Methods, Code, and Reproducibility
+
+**Tools used across the project:** Python, pandas, NumPy, SciPy, Gurobi (`gurobipy`), Matplotlib, Seaborn, and Jupyter Notebooks.
+
+**Methods:** data validation and demand definition; empirical and parametric quantile estimation; temporal model evaluation; service-duration and workload modeling; workload-based staffing capacity; shift coverage ILP; economic break-even analysis; and sensitivity analysis.
+
+The project began with independently developed mathematical formulations and Python implementations, with guidance and debugging support. AI assistance was later used to consolidate reusable optimization functions, automate scenario evaluation, and produce selected figures. I do not represent all of the resulting code as written independently without assistance.
+
+### Data access
+
+- **Data provider:** Technion SEE Lab, [Anonymous Bank Call Centre Dataset](https://seelab.net.technion.ac.il/data/).
+- **Monthly files:** [University of Bern dataset collection](https://www.math-stat.unibe.ch/studium/skripten_und_lehrmaterial/datensaetze_imsv/callcenter/index_ger.html).
+- The original monthly records, customer/agent identifiers, and local processed datasets are **not redistributed in this repository**.
+- The SEE Lab requests **acknowledgment and notification** when its data are used in published work; contact details appear on its [data repository page](https://seelab.net.technion.ac.il/data/).
+
+### Reproducing the analysis
+
+The Phase 1 notebooks document cleaning, demand estimation, service-duration analysis, and workload estimates. Users should obtain the data directly from the source and install the dependencies listed in `requirements.txt`.
+
+**Current publication boundary:** The supplied project ZIP does not contain the Week 2 Gurobi model files or notebooks. These need to be committed and checked before the complete optimization results can be reproduced from this repository. The Week 2 numeric results here were transcribed from the author's December 12, 2026 progress report and have been arithmetically cross-checked, but their computation has **not yet been independently audited against the optimization source code**.
